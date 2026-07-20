@@ -25,57 +25,6 @@ export async function fetchCatalog(): Promise<{
   };
 }
 
-export type SendOtpResponse =
-  | { sent: true; dev_code?: string; retry_after: number }
-  | { error: string; retry_after?: number };
-
-export async function sendOtp(phone: string): Promise<SendOtpResponse> {
-  const res = await fetch(`${edgeUrl}/send-otp`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone }),
-  });
-  const data = await res.json().catch(() => ({ error: 'Network error' }));
-  if (!res.ok) {
-    return { error: data?.error ?? 'Failed to send code', retry_after: data?.retry_after };
-  }
-  return data as SendOtpResponse;
-}
-
-export type VerifyOtpResponse =
-  | { verified: true; user_id: string; phone: string; hashed_token: string; redirect_to?: string; email: string }
-  | { error: string; invalid_code?: boolean; expired?: boolean };
-
-export async function verifyOtp(
-  phone: string,
-  code: string,
-): Promise<VerifyOtpResponse> {
-  const res = await fetch(`${edgeUrl}/verify-otp`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone, code }),
-  });
-  const data = await res.json().catch(() => ({ error: 'Network error' }));
-  if (!res.ok) {
-    return {
-      error: data?.error ?? 'Verification failed',
-      invalid_code: data?.invalid_code,
-      expired: data?.expired,
-    };
-  }
-  // Exchange the server-issued hashed token for a real Supabase session.
-  if (data?.verified && data?.hashed_token) {
-    const { error: verifyErr } = await supabase.auth.verifyOtp({
-      token_hash: data.hashed_token,
-      type: 'magiclink',
-    });
-    if (verifyErr) {
-      return { error: verifyErr.message };
-    }
-  }
-  return data as VerifyOtpResponse;
-}
-
 export async function signInWithGoogle(): Promise<void> {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -114,8 +63,33 @@ export async function createOrder(input: CreateOrderInput) {
   };
 }
 
+/**
+ * تقوم هذه الدالة بتنسيق السعر وعرض المقابل بالجنيه المصري (EGP) 
+ * لأي عملة غير العملة المحلية لتسهيل الدفع.
+ */
 export function formatMoney(cents: number, currencyCode: string): string {
   const value = cents / 100;
+  
+  // جدول أسعار الصرف التقريبي مقابل الجنيه المصري (يمكنك تعديلها لاحقاً)
+  const exchangeRates: Record<string, number> = {
+    'SAR': 13.5, // ريال سعودي
+    'USD': 50.5, // دولار أمريكي
+    'EUR': 55.2, // يورو
+    'AED': 13.7, // درهم إماراتي
+  };
+
+  // إذا كانت العملة EGP، نعرضها مباشرة
+  if (currencyCode === 'EGP') {
+    return `${value.toFixed(2)} EGP`;
+  }
+
+  // إذا كانت العملة مدعومة في الجدول، نعرض السعر الأصلي بجانبه التقديري بالجنيه
+  if (exchangeRates[currencyCode]) {
+    const egpValue = (value * exchangeRates[currencyCode]).toFixed(2);
+    return `${value.toFixed(2)} ${currencyCode} ≈ ${egpValue} EGP`;
+  }
+
+  // عرض افتراضي في حال عدم وجود سعر صرف
   try {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',

@@ -2,7 +2,7 @@ import { Zap } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="mt-20 border-t border-white/5 bg-base-900/60">
+    <footer className="mt-20 border-t border-white/5 bg-base-900/60 min-h-[140px] sm:min-h-[104px]">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
           <div className="flex items-center gap-2.5">

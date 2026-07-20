@@ -15,6 +15,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
+  
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
@@ -31,12 +32,9 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Verify the caller's JWT and extract their user id.
-    const userClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-      auth: { persistSession: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
-    const { data: { user }, error: userErr } = await userClient.auth.getUser(token);
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+    
+    const { data: { user }, error: userErr } = await admin.auth.getUser(token);
     if (userErr || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -44,23 +42,29 @@ Deno.serve(async (req: Request) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const denominationId = typeof body?.denomination_id === "string" ? body.denomination_id : null;
-    const paymentMethod = typeof body?.payment_method === "string" ? body.payment_method : null;
-    const contactPhone = typeof body?.contact_phone === "string" ? body.contact_phone : null;
-    const note = typeof body?.note === "string" ? body.note : null;
+    const denominationId = body?.denomination_id;
+    const paymentMethod = body?.payment_method;
+    
+    // --- التنظيف (Sanitization) ---
+    // تنظيف رقم الهاتف: يسمح بالأرقام وعلامة + فقط، بحد أقصى 20 حرفاً
+    const rawPhone = typeof body?.contact_phone === "string" ? body.contact_phone : "";
+    const sanitizedPhone = rawPhone.replace(/[^\d+]/g, "").slice(0, 20);
+    
+    // تنظيف الملاحظات: إزالة أي وسوم HTML محتملة
+    const rawNote = typeof body?.note === "string" ? body.note : "";
+    const sanitizedNote = rawNote.replace(/<[^>]*>?/gm, "").slice(0, 200);
+
     if (!denominationId || !paymentMethod) {
       return new Response(JSON.stringify({ error: "denomination_id and payment_method are required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
     if (!VALID_METHODS.includes(paymentMethod)) {
       return new Response(JSON.stringify({ error: "Invalid payment method" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    // Service-role client for catalog read + order insert.
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
     const { data: denom, error: dErr } = await admin
       .from("denominations")
@@ -72,6 +76,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", denominationId)
       .eq("active", true)
       .maybeSingle();
+    
     if (dErr) throw dErr;
     if (!denom) {
       return new Response(JSON.stringify({ error: "Denomination not found" }), {
@@ -79,34 +84,34 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const productSlug = denom.product?.slug ?? "";
-    const productName = denom.product?.name ?? "";
-    const regionCode = denom.region?.code ?? "";
-
+    const originalCurrency = denom.currency_code;
+    const paypalCurrency = originalCurrency === "AED" ? "USD" : originalCurrency;
+    
     const { data: order, error: oErr } = await admin.from("orders").insert({
       user_id: user.id,
       denomination_id: denom.id,
-      product_slug: productSlug,
-      product_name: productName,
-      region_code: regionCode,
+      product_slug: (denom.product as any)?.slug ?? "",
+      product_name: (denom.product as any)?.name ?? "",
+      region_code: (denom.region as any)?.code ?? "",
       face_value_label: denom.face_value_label,
       face_value_cents: denom.face_value_cents,
       price_cents: denom.price_cents,
-      currency_code: denom.currency_code,
+      currency_code: originalCurrency,
       payment_method: paymentMethod,
-      contact_phone: contactPhone,
-      note,
+      contact_phone: sanitizedPhone, // استخدام الهاتف المنظف
+      note: sanitizedNote,           // استخدام الملاحظة المنظفة
       status: "pending",
     }).select("id, status, created_at").single();
+    
     if (oErr) throw oErr;
 
-    return new Response(JSON.stringify({ order }), {
+    return new Response(JSON.stringify({ order, paypalCurrency }), {
       status: 201, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
     return new Response(
       JSON.stringify({ error: (err as Error).message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });

@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
-import type { Denomination, Product, Region } from '../types';
-import type { PaymentMethod } from '../types';
+import { ArrowLeft, ArrowRight, Loader2, ShieldCheck, Phone, MessageSquare, Copy } from 'lucide-react';
+import { PayPalButtons } from "@paypal/react-paypal-js";
+import type { Denomination, Product, Region, PaymentMethod } from '../types';
 import { formatMoney } from '../lib/api';
 import { InstaPayLogo, VodafoneLogo, PayPalLogo } from './BrandLogos';
 
@@ -38,6 +38,26 @@ export function PaymentSelector({
   loading,
   error,
 }: Props) {
+  
+  const handleInstaPayClick = () => {
+    window.location.href = "instapay://";
+    setTimeout(() => {
+      window.open("https://instapay.eg/download/", "_blank", "noopener,noreferrer");
+    }, 500);
+  };
+
+  const handleVodafoneCashClick = () => {
+    window.location.href = "vodafonecash://";
+    setTimeout(() => {
+      window.open("https://web.vodafone.com.eg/ar/vodafone-cash", "_blank", "noopener,noreferrer");
+    }, 500);
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText("01021492361");
+    alert("تم نسخ الرقم بنجاح!");
+  };
+
   return (
     <section className="animate-fade-in">
       <button
@@ -86,12 +106,83 @@ export function PaymentSelector({
         })}
       </div>
 
-      <OrderSummary
-        product={product}
-        region={region}
-        denomination={denomination}
-        method={method}
-      />
+      {method === 'instapay' && (
+        <div className="mt-6 rounded-2xl border border-[#4B0082]/30 bg-base-800/50 p-6 animate-in fade-in slide-in-from-top-2">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                <p className="text-lg font-bold text-white">Hossam Elessawi</p>
+                <div className="flex items-center gap-2">
+                    <p className="text-neon-cyan text-xl font-mono">01021492361</p>
+                    <button onClick={copyToClipboard} className="text-gray-500 hover:text-white">
+                    <Copy className="h-4 w-4" />
+                    </button>
+                </div>
+                </div>
+                <Phone className="h-8 w-8 text-[#4B0082]" />
+            </div>
+            <p className="mt-4 text-sm text-yellow-500/90 font-medium">الرجاء إرسال إيصال الدفع عبر واتساب بعد التحويل.</p>
+            <button onClick={handleInstaPayClick} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#4B0082] py-3 font-bold text-white transition-transform hover:scale-[1.02]">
+                <MessageSquare className="h-5 w-5" /> ادفع الآن عبر InstaPay
+            </button>
+        </div>
+      )}
+
+      {method === 'vodafone' && (
+        <div className="mt-6 rounded-2xl border border-red-500/30 bg-base-800/50 p-6 animate-in fade-in slide-in-from-top-2">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                <p className="text-lg font-bold text-white">Hossam Elessawi</p>
+                <div className="flex items-center gap-2">
+                    <p className="text-neon-cyan text-xl font-mono">01021492361</p>
+                    <button onClick={copyToClipboard} className="text-gray-500 hover:text-white">
+                    <Copy className="h-4 w-4" />
+                    </button>
+                </div>
+                </div>
+                <Phone className="h-8 w-8 text-red-500" />
+            </div>
+            <p className="mt-4 text-sm text-yellow-500/90 font-medium">الرجاء إرسال إيصال الدفع عبر واتساب بعد التحويل.</p>
+            <button onClick={handleVodafoneCashClick} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3 font-bold text-white transition-transform hover:scale-[1.02]">
+                <MessageSquare className="h-5 w-5" /> ادفع الآن عبر Vodafone Cash
+            </button>
+        </div>
+      )}
+
+      {method === 'paypal' && (
+        <div className="mt-6 rounded-2xl border border-blue-500/30 bg-base-800/50 p-6 animate-in fade-in slide-in-from-top-2">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div>
+              <p className="text-lg font-bold text-white">PayPal</p>
+              <p className="text-sm text-gray-400">Secure global payment</p>
+            </div>
+            <PayPalLogo className="h-8 w-16" />
+          </div>
+          <p className="mt-4 mb-6 text-sm text-blue-400/90 font-medium">سيتم إتمام عملية الدفع عبر PayPal بشكل آمن.</p>
+          <div className="overflow-hidden rounded-xl bg-white p-1">
+            <PayPalButtons
+              style={{ layout: "vertical", color: "blue", shape: "rect" }}
+              createOrder={(_data, actions) => {
+                // فرض استخدام USD لتجنب أخطاء Sandbox مع العملات غير المدعومة مثل SAR
+                return actions.order.create({
+                  intent: "CAPTURE",
+                  purchase_units: [{ 
+                    amount: { 
+                      currency_code: "USD",
+                      value: (denomination.price_cents / 100).toFixed(2) 
+                    } 
+                  }],
+                });
+              }}
+              onApprove={async (_data, actions) => {
+                await actions.order?.capture();
+                onPay();
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      <OrderSummary product={product} region={region} denomination={denomination} method={method} />
 
       {error && (
         <div className="mt-5 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
@@ -99,41 +190,25 @@ export function PaymentSelector({
         </div>
       )}
 
-      <div className="mt-6 flex justify-end">
-        <button onClick={onPay} disabled={!method || loading} className="btn-primary">
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <ShieldCheck className="h-4 w-4" />
-          )}
-          {loading ? 'Placing order…' : `Pay ${formatMoney(denomination.price_cents, denomination.currency_code)}`}
-          {!loading && <ArrowRight className="h-4 w-4" />}
-        </button>
-      </div>
+      {method !== 'paypal' && (
+        <div className="mt-6 flex justify-end">
+          <button onClick={onPay} disabled={!method || loading} className="btn-primary">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+            {loading ? 'Placing order…' : `Pay ${formatMoney(denomination.price_cents, denomination.currency_code)}`}
+            {!loading && <ArrowRight className="h-4 w-4" />}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-function OrderSummary({
-  product,
-  region,
-  denomination,
-  method,
-}: {
-  product: Product;
-  region: Region;
-  denomination: Denomination;
-  method: PaymentMethod | null;
-}) {
+function OrderSummary({ product, region, denomination, method }: { product: Product; region: Region; denomination: Denomination; method: PaymentMethod | null; }) {
   const accent = product.accent;
-  const methodLabel = method
-    ? methods.find((m) => m.id === method)?.label
-    : null;
+  const methodLabel = method ? methods.find((m) => m.id === method)?.label : null;
   return (
     <div className="mt-8 card-surface p-5">
-      <h3 className="font-display text-sm font-bold uppercase tracking-wider text-gray-400">
-        Order summary
-      </h3>
+      <h3 className="font-display text-sm font-bold uppercase tracking-wider text-gray-400">Order summary</h3>
       <dl className="mt-4 space-y-2.5 text-sm">
         <Row label="Product" value={product.name} />
         <Row label="Region" value={`${region.flag_emoji} ${region.name}`} />
@@ -142,9 +217,7 @@ function OrderSummary({
         <div className="my-3 h-px bg-white/10" />
         <div className="flex items-center justify-between">
           <dt className="text-gray-400">Total</dt>
-          <dd className="font-display text-lg font-bold" style={{ color: accent }}>
-            {formatMoney(denomination.price_cents, denomination.currency_code)}
-          </dd>
+          <dd className="font-display text-lg font-bold" style={{ color: accent }}>{formatMoney(denomination.price_cents, denomination.currency_code)}</dd>
         </div>
       </dl>
     </div>

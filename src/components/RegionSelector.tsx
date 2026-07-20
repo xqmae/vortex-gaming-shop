@@ -11,6 +11,7 @@ type Props = {
 
 export function RegionSelector({ product, regions, selected, onSelect, onBack }: Props) {
   const accent = product.accent;
+  
   return (
     <section className="animate-fade-in">
       <button
@@ -36,6 +37,7 @@ export function RegionSelector({ product, regions, selected, onSelect, onBack }:
       <div className="grid gap-4 sm:grid-cols-3">
         {regions.map((r) => {
           const active = selected?.code === r.code;
+          
           return (
             <button
               key={r.code}
@@ -46,13 +48,20 @@ export function RegionSelector({ product, regions, selected, onSelect, onBack }:
                   : 'border-white/10 bg-base-800/80 hover:border-white/20'
               }`}
             >
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-base-700/70 text-3xl ring-1 ring-white/10">
-                <span aria-hidden="true">{r.flag_emoji}</span>
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-base-700/70 ring-1 ring-white/10 overflow-hidden">
+                <img 
+                  src={`https://flagcdn.com/w80/${r.code.toLowerCase() === 'ae' ? 'ae' : r.code.toLowerCase()}.png`}
+                  alt={r.name}
+                  className="h-full w-full object-contain p-1"
+                  onError={(e) => {
+                    e.currentTarget.parentElement!.style.display = 'none';
+                  }}
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-base font-bold text-white">{r.name}</p>
                 <p className="mt-0.5 text-xs text-gray-400">
-                  {r.currency_code} · {r.phone_code}
+                  {r.currency_code}
                 </p>
               </div>
               <span

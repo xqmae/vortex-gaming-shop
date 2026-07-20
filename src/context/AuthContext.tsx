@@ -15,6 +15,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // تم تعديل الدالة بإضافة تأخير بسيط لضمان تنفيذها بعد تحميل الحالة بشكل كامل
+  const cleanupHash = () => {
+    setTimeout(() => {
+      if (window.location.hash.includes('access_token')) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+    }, 100);
+  };
+
   useEffect(() => {
     let mounted = true;
 
@@ -22,11 +31,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return;
       setSession(data.session);
       setLoading(false);
+      cleanupHash();
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession);
       setLoading(false);
+      cleanupHash();
     });
 
     return () => {

@@ -55,7 +55,7 @@ export function DenominationPicker({
             </h2>
             <p className="text-sm text-gray-400">
               <span className="mr-2">{region.flag_emoji}</span>
-              {region.name} · {region.currency_code}
+              {region.name} · EGP
             </p>
           </div>
         </div>
@@ -93,7 +93,7 @@ export function DenominationPicker({
                   className="mt-2 font-display text-xl font-bold"
                   style={{ color: accent }}
                 >
-                  {formatMoney(d.price_cents, d.currency_code)}
+                  {formatMoney(d.price_cents, 'EGP')}
                 </span>
                 <span className="text-xs text-gray-500">Instant digital delivery</span>
               </button>
@@ -110,7 +110,7 @@ export function DenominationPicker({
               <span className="font-medium text-white">{selected.face_value_label}</span>{' '}
               ·{' '}
               <span style={{ color: accent }} className="font-semibold">
-                {formatMoney(selected.price_cents, selected.currency_code)}
+                {formatMoney(selected.price_cents, 'EGP')}
               </span>
             </>
           ) : (
