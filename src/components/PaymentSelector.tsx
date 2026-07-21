@@ -39,18 +39,9 @@ export function PaymentSelector({
   error,
 }: Props) {
   
-  const handleInstaPayClick = () => {
-    window.location.href = "instapay://";
-    setTimeout(() => {
-      window.open("https://instapay.eg/download/", "_blank", "noopener,noreferrer");
-    }, 500);
-  };
-
-  const handleVodafoneCashClick = () => {
-    window.location.href = "vodafonecash://";
-    setTimeout(() => {
-      window.open("https://web.vodafone.com.eg/ar/vodafone-cash", "_blank", "noopener,noreferrer");
-    }, 500);
+  const handleWhatsAppRedirect = (methodName: string) => {
+    const text = encodeURIComponent(`مرحباً، أريد تأكيد الدفع بواسطة ${methodName} لطلب شحن (${product.name} - ${denomination.face_value_label}). المبلغ: ${formatMoney(denomination.price_cents, denomination.currency_code)}`);
+    window.open(`https://wa.me/201021492361?text=${text}`, '_blank');
   };
 
   const copyToClipboard = () => {
@@ -113,16 +104,16 @@ export function PaymentSelector({
                 <p className="text-lg font-bold text-white">Hossam Elessawi</p>
                 <div className="flex items-center gap-2">
                     <p className="text-neon-cyan text-xl font-mono">01021492361</p>
-                    <button onClick={copyToClipboard} className="text-gray-500 hover:text-white">
+                    <button onClick={copyToClipboard} className="text-gray-500 hover:text-white" title="نسخ الرقم">
                     <Copy className="h-4 w-4" />
                     </button>
                 </div>
                 </div>
                 <Phone className="h-8 w-8 text-[#4B0082]" />
             </div>
-            <p className="mt-4 text-sm text-yellow-500/90 font-medium">الرجاء إرسال إيصال الدفع عبر واتساب بعد التحويل.</p>
-            <button onClick={handleInstaPayClick} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#4B0082] py-3 font-bold text-white transition-transform hover:scale-[1.02]">
-                <MessageSquare className="h-5 w-5" /> ادفع الآن عبر InstaPay
+            <p className="mt-4 text-sm text-yellow-500/90 font-medium">حول المبلغ عبر انستاباي ثم اضغط إرسال الإيصال عبر واتساب أدناه.</p>
+            <button onClick={() => handleWhatsAppRedirect('InstaPay')} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] py-3 font-bold text-white transition-transform hover:scale-[1.02]">
+                <MessageSquare className="h-5 w-5" /> إرسال إيصال الدفع عبر واتساب
             </button>
         </div>
       )}
@@ -134,16 +125,16 @@ export function PaymentSelector({
                 <p className="text-lg font-bold text-white">Hossam Elessawi</p>
                 <div className="flex items-center gap-2">
                     <p className="text-neon-cyan text-xl font-mono">01021492361</p>
-                    <button onClick={copyToClipboard} className="text-gray-500 hover:text-white">
+                    <button onClick={copyToClipboard} className="text-gray-500 hover:text-white" title="نسخ الرقم">
                     <Copy className="h-4 w-4" />
                     </button>
                 </div>
                 </div>
                 <Phone className="h-8 w-8 text-red-500" />
             </div>
-            <p className="mt-4 text-sm text-yellow-500/90 font-medium">الرجاء إرسال إيصال الدفع عبر واتساب بعد التحويل.</p>
-            <button onClick={handleVodafoneCashClick} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3 font-bold text-white transition-transform hover:scale-[1.02]">
-                <MessageSquare className="h-5 w-5" /> ادفع الآن عبر Vodafone Cash
+            <p className="mt-4 text-sm text-yellow-500/90 font-medium">حول المبلغ عبر فودافون كاش ثم اضغط إرسال الإيصال عبر واتساب أدناه.</p>
+            <button onClick={() => handleWhatsAppRedirect('Vodafone Cash')} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] py-3 font-bold text-white transition-transform hover:scale-[1.02]">
+                <MessageSquare className="h-5 w-5" /> إرسال إيصال الدفع عبر واتساب
             </button>
         </div>
       )}
@@ -162,7 +153,6 @@ export function PaymentSelector({
             <PayPalButtons
               style={{ layout: "vertical", color: "blue", shape: "rect" }}
               createOrder={(_data, actions) => {
-                // فرض استخدام USD لتجنب أخطاء Sandbox مع العملات غير المدعومة مثل SAR
                 return actions.order.create({
                   intent: "CAPTURE",
                   purchase_units: [{ 
