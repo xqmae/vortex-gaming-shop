@@ -14,7 +14,7 @@ import { AuthModal } from './components/AuthModal';
 import { createOrder, fetchCatalog } from './lib/api';
 import type { Denomination, PaymentMethod, Product, Region } from './types';
 
-type Stage = 'home' | 'regions' | 'denominations' | 'auth' | 'payment' | 'confirmation';
+type Stage = 'home' | 'regions' | 'denominations' | 'payment' | 'confirmation';
 
 function Store() {
   const { user } = useAuth();
@@ -142,7 +142,21 @@ function Store() {
               <RegionSelector product={selectedProduct} regions={regions} selected={selectedRegion} onSelect={handleSelectRegion} onBack={() => setStage('home')} />
             )}
             {stage === 'denominations' && selectedProduct && selectedRegion && (
-              <DenominationPicker product={selectedProduct} region={selectedRegion} denominations={regionDenominations} selectedId={selectedDenomination?.id ?? null} onSelect={setSelectedDenomination} onBack={() => setStage('regions')} onContinue={() => !user ? (setAuthOpen(true), updateStage('auth')) : updateStage('payment')} />
+              <DenominationPicker 
+                product={selectedProduct} 
+                region={selectedRegion} 
+                denominations={regionDenominations} 
+                selectedId={selectedDenomination?.id ?? null} 
+                onSelect={setSelectedDenomination} 
+                onBack={() => setStage('regions')} 
+                onContinue={() => {
+                  if (!user) {
+                    setAuthOpen(true); // افتح نافذة تسجيل الدخول فقط من غير ما تغير الـ stage لـ auth فاضية
+                  } else {
+                    updateStage('payment');
+                  }
+                }} 
+              />
             )}
             {stage === 'payment' && selectedProduct && selectedRegion && selectedDenomination && (
               <PaymentSelector 
