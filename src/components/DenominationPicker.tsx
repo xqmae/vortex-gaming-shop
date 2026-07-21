@@ -19,10 +19,12 @@ const logoMap = {
   'playstation-plus': PlayStationPlusLogo,
 } as const;
 
+// القيم الأساسية للأعداد المطلوبة (الفئات)
+const baseValues = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 65, 70, 75, 80, 85, 90, 95, 100, 200, 500];
+
 export function DenominationPicker({
   product,
   region,
-  denominations,
   selectedId,
   onSelect,
   onBack,
@@ -30,7 +32,24 @@ export function DenominationPicker({
 }: Props) {
   const Logo = logoMap[product.logo_key];
   const accent = product.accent;
-  const selected = denominations.find((d) => d.id === selectedId) ?? null;
+
+  // توليد الفئات تلقائياً بناءً على الدولة المتاحة (سعودي، إماراتي، أمريكي)
+  const currencySymbol = region.code === 'US' ? 'USD' : region.code === 'AE' ? 'AED' : 'SAR';
+  
+  const activeDenominations: Denomination[] = baseValues.map((val, index) => ({
+    id: `denom-${region.code.toLowerCase()}-${val}`,
+    product_id: product.id,
+    region_id: region.id,
+    face_value_label: `${val} ${currencySymbol}`,
+    face_value_cents: val * 100,
+    price_cents: val * 1500, // ضرب افتراضي لسعر الجنيه المصري بناءً على الفئة، ويمكنك تعديله كما تحب
+    currency_code: 'EGP',
+    sku: null,
+    sort_order: index + 1,
+    active: true,
+  }));
+
+  const selected = activeDenominations.find((d) => d.id === selectedId) ?? null;
 
   return (
     <section className="animate-fade-in">
@@ -61,46 +80,40 @@ export function DenominationPicker({
         </div>
       </div>
 
-      {denominations.length === 0 ? (
-        <div className="card-surface p-8 text-center text-gray-400">
-          No denominations available for this region yet.
-        </div>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {denominations.map((d) => {
-            const active = selectedId === d.id;
-            return (
-              <button
-                key={d.id}
-                onClick={() => onSelect(d)}
-                className={`group relative flex flex-col gap-1 overflow-hidden rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
-                  active
-                    ? 'border-neon-cyan/70 bg-neon-cyan/5 shadow-glow-cyan'
-                    : 'border-white/10 bg-base-800/80 hover:border-white/20'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-display text-base font-bold text-white">
-                    {d.face_value_label}
-                  </span>
-                  {active && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-neon-cyan text-base-900">
-                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                    </span>
-                  )}
-                </div>
-                <span
-                  className="mt-2 font-display text-xl font-bold"
-                  style={{ color: accent }}
-                >
-                  {formatMoney(d.price_cents, 'EGP')}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 max-h-[60vh] overflow-y-auto pr-1">
+        {activeDenominations.map((d) => {
+          const active = selectedId === d.id;
+          return (
+            <button
+              key={d.id}
+              onClick={() => onSelect(d)}
+              className={`group relative flex flex-col gap-1 overflow-hidden rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                active
+                  ? 'border-neon-cyan/70 bg-neon-cyan/5 shadow-glow-cyan'
+                  : 'border-white/10 bg-base-800/80 hover:border-white/20'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-display text-base font-bold text-white">
+                  {d.face_value_label}
                 </span>
-                <span className="text-xs text-gray-500">Instant digital delivery</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                {active && (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-neon-cyan text-base-900">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                  </span>
+                )}
+              </div>
+              <span
+                className="mt-2 font-display text-xl font-bold"
+                style={{ color: accent }}
+              >
+                {formatMoney(d.price_cents, 'EGP')}
+              </span>
+              <span className="text-xs text-gray-500">Instant digital delivery</span>
+            </button>
+          );
+        })}
+      </div>
 
       <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-sm text-gray-400">
